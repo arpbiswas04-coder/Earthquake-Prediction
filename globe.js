@@ -19,7 +19,7 @@ export function globe(el,pick,hover) {
     vec3 c=texture2D(land,v).rgb;
     c=c*vec3(.9,1.04,1.15)+vec3(.01,.045,.105);
     c=mix(c,vec3(.95,.98,1.),texture2D(cloud,v).a*.82);
-    c=c*light+vec3(.11,.39,.76)*pow(1.-a.z,3.)+vec3(.32,.64,.95)*pow(1.-a.z,12.);
+    c=c*light+vec3(.10,.31,.58)*pow(1.-a.z,3.)+vec3(.32,.64,.95)*pow(1.-a.z,12.);
     gl_FragColor=vec4(c,1.);
    }`
  }))
@@ -33,8 +33,8 @@ export function globe(el,pick,hover) {
  function resize(){
    w=el.clientWidth;h=el.clientHeight
    const d=Math.min(devicePixelRatio,2)
-   r=Math.min(w*.475,h*.456)*zoom
-   renderer.setPixelRatio(d);renderer.setSize(w,h)
+   r=Math.min(w*.46,(h-(innerWidth>960 && innerHeight>620?60:0))*.478)*zoom
+   if(renderer.getPixelRatio()!==d)renderer.setPixelRatio(d);renderer.setSize(w,h)
    canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0)
    camera.left=-w/(2*r);camera.right=-camera.left;camera.top=h/(2*r);camera.bottom=-camera.top
    camera.updateProjectionMatrix()

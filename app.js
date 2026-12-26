@@ -2,10 +2,11 @@ import '@fontsource-variable/inter'
 import './style.css'
 import {globe} from './globe'
 import {watchFeed} from './live'
+import {Search} from 'lucide'
 import {createIcons,Earth,Radar,ChartNoAxesCombined,Info,Plus,Minus,RotateCcw,Orbit,Play,Pause,SlidersHorizontal,Activity,Layers,MapPin,ChevronRight,ArrowDownWideNarrow,Clock,Target,Focus,CalendarDays,X,Maximize} from 'lucide'
 const icons={Earth,Radar,ChartNoAxesCombined,Info,Plus,Minus,RotateCcw,Orbit,Play,Pause,SlidersHorizontal,Activity,Layers,MapPin,ChevronRight,ArrowDownWideNarrow,Clock,Target,Focus,CalendarDays,X,Maximize}
 const $=s=>document.querySelector(s), icon=name=>`<i data-lucide="${name}"></i>`
-const paint=()=>createIcons({icons})
+const paint=()=>createIcons({icons:{...icons,Search}})
 const pct=p=>(p*100).toFixed(2)+'%'
 const coord=i=>Math.abs(grid.lat[i])+'°'+(grid.lat[i]<0?'S':'N')+'  '+Math.abs(grid.lon[i])+'°'+(grid.lon[i]<0?'W':'E')
 const escape=s=>String(s??'Unnamed region').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -17,7 +18,7 @@ function get(key){
  if(!cache.has(key))cache.set(key,fetch('/data/'+key).then(r=>{if(!r.ok)throw Error(key);return r.json()}))
  return cache.get(key)
 }
-function fail(e){console.error(e);$('#error').hidden=false;$('#error').textContent='Could not display the atlas. Check WebGL and the local data files, then reload.'}
+function fail(e){console.error(e);$('#error').hidden=false;$('#error').textContent='Could not display Quakes. Check WebGL and the local data files, then reload.'}
 window.onunhandledrejection=e=>fail(e.reason)
 window.onerror=(_,s,l,c,e)=>fail(e)
 const stars=document.createElement('canvas')
@@ -37,6 +38,35 @@ let watcher, feed, failed=false, hours=24, liveMin=2.5, selected
 const live=()=>mode==='Live'
 const magnitude=()=>live()?liveMin:min
 const earth=globe($('#view'),select,hover)
+const compact=matchMedia('(max-width: 960px), (max-height: 620px)')
+const drawers=[
+ {side:'left',button:$('#filters'),panel:$('#left'),name:'map settings'},
+ {side:'right',button:$('#jump'),panel:$('#results'),name:'results'}
+]
+function setDrawer({side,button,panel,name},open){
+ document.body.classList.toggle(side+'-open',open)
+ panel.inert=!open
+ button.setAttribute('aria-expanded',String(open))
+ button.title=(open?'Hide ':'Show ')+name
+ button.setAttribute('aria-label',button.title)
+}
+function closeDrawers(){
+ drawers.forEach(d=>setDrawer(d,false))
+}
+function layout(){
+ drawers.forEach(d=>setDrawer(d,!compact.matches))
+}
+for(const drawer of drawers){
+ drawer.button.onclick=()=>{
+   const open=drawer.panel.inert
+   if(compact.matches){closeDrawers();select()}
+   setDrawer(drawer,open)
+   if(open&&drawer.side==='right'&&!compact.matches)$('#search').focus({preventScroll:true})
+ }
+}
+layout()
+compact.addEventListener('change',layout)
+$('#shade').onclick=closeDrawers
 function hover(p,e){
  const tip=$('#tip')
  tip.hidden=true
@@ -89,11 +119,13 @@ function controls(){
 }
 function timelineUI(){
  const explore=mode==='Explore',forecast=mode==='Forecast'
+ $('#axis').dataset.title=forecast?'Select forecast year':explore?'Annual earthquakes · M5.0+':'Cells with M5.5+ earthquakes'
  years=forecast?manifest.forecast.map(f=>f.year):explore?timeline.map(t=>t.year):metrics.annual.map(a=>a.year)
  $('#axis').innerHTML=years.map((y,i)=>{
   const t=timeline.find(t=>t.year===y)
   const v=forecast?100:explore?t.m5/32:t.affected/4
-  return `<button title="${y}" aria-label="Year ${y}" data-y="${y}"><i style="height:${Math.min(100,v)}%"></i><span>${forecast||i===0||i===years.length-1||y%5===0&&y<=years.at(-1)-3?y:''}</span></button>`
+  const title=forecast?String(y):y+' · '+(explore?t.m5+' events':t.affected+' affected cells')+(t.partial?' (partial year)':'')
+  return `<button title="${title}" aria-label="${title}" data-y="${y}"><i style="height:${Math.min(100,v)}%"></i><span>${forecast||i===0||i===years.length-1||y%5===0&&y<=years.at(-1)-3?y:''}</span></button>`
  }).join('')
  $('#axis').classList.toggle('forecast',forecast)
  document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{stop();year=+b.dataset.y;render()})
@@ -109,6 +141,11 @@ async function advance(){
 $('#play').onclick=()=>{if(playing)return stop();playing=true;$('#play').innerHTML=icon('pause');paint();advance()}
 $('#speed').onclick=()=>{speed=speed===4?1:speed*2;$('#speed').textContent=speed+'×'}
 function change(next){
+ $('#jump span').textContent=['Live','Explore'].includes(next)?'Events':'Rankings'
+ if(compact.matches)closeDrawers()
+ $('#search').value=''
+ $('#search').placeholder=['Live','Explore'].includes(next)?'Search locations':'Search coordinates or cell ID'
+ document.body.dataset.mode=next
  watcher?.stop()
  feed=null;failed=false
  stop();mode=next;year=next==='Explore'?manifest.years[1]:next==='Forecast'?manifest.forecast.at(-1).year:manifest.backtest[1]
@@ -127,24 +164,29 @@ function change(next){
  }else timelineUI()
  render()
 }
+
+$('#search').oninput=()=>list()
 function list(){
  const ranked=mode!=='Explore'&&!live()
- const items=ranked?layer.top5.map(cell=>({cell,lat:grid.lat[cell],lon:grid.lon[cell]})):rows.slice().sort((a,b)=>sort==='Recent'?b.time.localeCompare(a.time):b.mag-a.mag)
- $('#heading').innerHTML=`<h4>${icon(ranked?'target':'activity')}${ranked?'Highest probability':'Earthquake feed'}</h4>${ranked?'<small>Top 5% · 810 cells</small>':`<button id="sort">${sort}${icon('arrow-down-wide-narrow')}</button>`}`
+ if(ranked&&!layer)return
+ const query=$('#search').value.trim().toLowerCase().replace(/[°\s]/g,'')
+ const source=ranked?layer.top5.map(cell=>({cell,lat:grid.lat[cell],lon:grid.lon[cell]})):rows.slice().sort((a,b)=>sort==='Recent'?b.time.localeCompare(a.time):b.mag-a.mag)
+ const items=source.filter(p=>!query||(ranked?coord(p.cell)+' cell '+p.cell:String(p.place)).toLowerCase().replace(/[°\s]/g,'').includes(query))
+ $('#heading').innerHTML=`<h4>${ranked?'Top 5% of cells':'Earthquakes'} <small>${items.length}</small></h4>${ranked?'<small>Probability</small>':`<button id="sort" title="Sort by ${sort==='Recent'?'magnitude':'time'}">${sort==='Recent'?'Newest first':'Strongest'}${icon('arrow-down-wide-narrow')}</button>`}`
  if(!ranked)$('#sort').onclick=()=>{sort=sort==='Recent'?'Strongest':'Recent';list()}
  const el=$('#list')
- el.innerHTML='';el.scrollTop=0
+ el.innerHTML=items.length?'':'<p class="empty">No matches. Try another search or adjust the filters.</p>';el.scrollTop=0
  let count=0
  function more(){
   const start=count
-  el.insertAdjacentHTML('beforeend',items.slice(count,count+50).map((p,j)=>`<button class="row" data-index="${start+j}"><b style="--tone:${ranked?'#45d9ce':color(p.mag)}">${ranked?Math.round(layer.probability[p.cell]*100)+'%':p.mag.toFixed(1)}</b><div><strong>${ranked?coord(p.cell):escape(p.place)}</strong><small>${ranked?(back?back.observedCounts[p.cell]+' observed':'Cell '+p.cell):date(p.time)}</small></div><span>›</span></button>`).join(''))
+  el.insertAdjacentHTML('beforeend',items.slice(count,count+50).map((p,j)=>`<button class="row" data-index="${start+j}"><b style="--tone:${ranked?'#aecbff':color(p.mag)}">${ranked?pct(layer.probability[p.cell]):'M'+p.mag.toFixed(1)}</b><div><strong>${ranked?coord(p.cell):escape(p.place)}</strong><small>${ranked?'Cell '+p.cell+(back?' · '+back.observedCounts[p.cell]+' observed':''):date(p.time)+' · '+Math.round(p.depth)+' km deep'}</small></div></button>`).join(''))
   count+=50
  }
  more()
  el.onscroll=()=>{if(count<items.length&&el.scrollTop+el.clientHeight>=el.scrollHeight-140)more()}
  el.onclick=e=>{
   const b=e.target.closest('.row');if(!b)return
-  const p=items[b.dataset.index];if(innerWidth<=900)document.querySelector("#view").scrollIntoView({block:'center'})
+  const p=items[b.dataset.index];if(compact.matches)closeDrawers()
   if(spin)$('#spin').click()
   earth.center(p.lat,p.lon,p.id);select(p)
  }
@@ -172,6 +214,7 @@ async function renderLive(refresh){
  earth.risk(null)
  earth.markers(events?rows.slice().sort((a,b)=>a.mag-b.mag):[])
  const peak=rows.length?'M'+Math.max(...rows.map(r=>r.mag)).toFixed(1):'—'
+ $('#context').textContent=state+' · '+hours+'h · '+(events?(Number.isFinite(liveMin)?'M'+liveMin.toFixed(1)+'+':'All magnitudes'):'Events hidden')
  $('#summary').innerHTML=`<div class="eyebrow ${stale?'stale':''}"><i></i>USGS · ${state.toUpperCase()}</div>
    <h1>Recent quakes</h1><p>Past ${hours}h of feed · Checks every minute</p>
    <div class="stats"><div><b>${feed?rows.length:'—'}</b><small>Earthquakes</small></div>
@@ -187,7 +230,9 @@ async function render(refresh=false){
  if(live())return renderLive(refresh)
  const seq=++version,explore=mode==='Explore',test=mode==='Backtest'
  select();hover()
- $('#stamp').innerHTML='<label>'+(explore?'YEAR':test?'REPLAY':'FORECAST')+'</label>'+year
+ $('#stamp').innerHTML='<label>'+(explore?'YEAR':test?'REPLAY':'FORECAST')+'</label>'+
+   (explore||test?'<select aria-label="Select year">'+years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')+'</select>':year)
+ if(explore||test)$('#stamp select').onchange=e=>{stop();year=Number(e.target.value);render()}
  document.querySelectorAll('[data-y]').forEach(b=>b.classList.toggle('active',+b.dataset.y===year))
  const [data,prob,plates]=await Promise.all([
   mode==='Forecast'?null:get('events/'+year+'.json'),
@@ -199,16 +244,19 @@ async function render(refresh=false){
  earth.markers(events?rows.slice().sort((a,b)=>a.mag-b.mag):[])
  earth.risk(heat&&layer?layer.probability:null);earth.boundaries(plates)
  const t=timeline.find(t=>t.year===year),a=metrics.annual.find(a=>a.year===year)
+ $('#context').textContent=explore
+   ? (events?rows.length+' events · M'+min.toFixed(1)+'+':'Events hidden')+(t.partial?' · Partial year':'')
+   : test?model+' · '+pct(a[model].recall)+' coverage':(prob.status==='provisional'?'Provisional':'Reconstructed')+' · M5.5+'
  const stats=explore?[[rows.length.toLocaleString('en-US'),'Earthquakes'],['M'+t.maxMag.toFixed(1),'Strongest']]:test?[[pct(a[model].recall),'Coverage'],[a[model].hits+'/'+a.affected,'Cells hit']]:[['16,200','Grid cells'],['M5.5+','Target']]
  $('#summary').innerHTML=`<div class="eyebrow"><i></i>${explore?'USGS CATALOG':test?'MODEL REPLAY · '+model:'V3 · '+prob.status.toUpperCase()}</div>
- <h1>${explore?'Global seismicity':test?'Backtesting':'Risk forecast'}</h1>
- <p>${explore?(t.partial?'Jan 1 – '+date(new Date(Date.parse(manifest.cutoffExclusive)-86400000).toISOString()).split(' ·')[0]+', '+year:'Jan 1 – Dec 31, '+year):test?'Top 5% of cells · '+year:'Inputs before '+prob.inputsBefore}</p>
+ <h1>${explore?'Global activity':test?'Model results':'Annual forecast'}</h1>
+ <p>${explore?(t.partial?'Jan 1 – '+date(new Date(Date.parse(manifest.cutoffExclusive)-86400000).toISOString()).split(' ·')[0]+', '+year:'Jan 1 – Dec 31, '+year):test?'Share of affected cells captured in the top 5% in '+year+'.':'Chance of at least one M5.5+ earthquake per cell in '+year+'.'}</p>
  <div class="stats">${stats.map(([v,l])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')}</div>
- ${test?'<p>Precision '+pct(a[model].precision)+' · AUC '+a[model].auc.toFixed(3)+'</p>':''}`
+ ${test?'<p>Precision '+pct(a[model].precision)+' · AUC '+a[model].auc.toFixed(3)+'</p>':explore?'':'<p>Data before '+prob.inputsBefore+'</p>'}`
  list()
 }
 $('#about').onclick=async()=>{
- $('#note').innerHTML=`<h2>About Seismic Atlas</h2><p>Drag the globe to rotate, scroll to zoom, or select a point or region for details. The timeline shows annual M5+ counts in Explore and affected cells in Backtest. Play advances one year at a time.</p>
+ $('#note').innerHTML=`<h2>About Quakes</h2><p>Drag the globe to rotate, scroll to zoom, or select a point or region for details. The timeline shows annual M5+ counts in Explore and affected cells in Backtest. Play advances one year at a time.</p>
  <p>Catalog snapshot through ${manifest.cutoffExclusive} (exclusive UTC). Forecasts estimate the chance of at least one M5.5+ event in a 2° cell during a calendar year. A provisional forecast uses incomplete inputs. Reconstructed forecasts were generated retrospectively. This is a research tool, not an earthquake alert service.</p>
  <h3>2014–2025 replay</h3><p>Coverage is the share of affected cells captured by the highest-ranked 5%. Precision is the share of selected cells that were affected.</p>
  ${Object.entries(metrics.reference2014to2025).map(([k,v])=>'<p>'+k+' · '+pct(v.recall)+' coverage · '+pct(v.precision)+' precision</p>').join('')}
@@ -221,7 +269,7 @@ $('#about').onclick=async()=>{
  $('#classes').textContent=Object.entries({'Subduction':['SUB'],'Convergence':['CCB','OCB'],'Transform':['CTF','OTF'],'Spreading and rift':['OSR','CRB']}).map(([name,c])=>name+' '+segments.features.filter(f=>c.includes(f.properties.kind)).length).join(' · ')
 }
 $('#close').onclick=()=>$('dialog').close()
-document.onkeydown=e=>{if(e.key==='Escape')select()}
+document.onkeydown=e=>{if(e.key==='Escape'){select();if(compact.matches)closeDrawers()}}
 async function init(){
  ;[manifest,timeline,grid,metrics]=await Promise.all(['manifest','timeline','grid','metrics'].map(k=>get(k+'.json')))
  $('#source').textContent='Data through '+new Date(Date.parse(manifest.cutoffExclusive)-86400000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})

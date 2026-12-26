@@ -1,13 +1,15 @@
-# Seismic Atlas
+# Quakes
 
 Explore historical earthquakes on a 3D globe, follow the latest USGS reports, and compare annual earthquake forecasts with what actually happened.
 
-![Seismic Atlas showing the western Pacific, magnitude filters, an earthquake feed and the historical timeline](docs/atlas.jpg)
+![Quakes showing the western Pacific, magnitude filters, an earthquake feed and the historical timeline](docs/atlas.jpg)
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Model results](#model-results) · [Python setup](#python-setup) · [Data formats](DATA.md)
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Project checklist](#project-checklist) · [Model results](#model-results) · [Python setup](#python-setup) · [Data formats](DATA.md)
 
 > **Scope**  
 > The model estimates the probability of at least one magnitude 5.5 or larger earthquake in a 2° × 2° cell during a calendar year. It cannot identify the exact time or location of the next earthquake. The live view displays reported events and does not provide early warnings.
+
+Use the arrow tabs on each side to slide the filters and results in or out. Close both for a full-width globe. On small screens, tap **Filters** or **Events** and tap outside the panel to return to the map.
 
 ## Quick start
 
@@ -30,6 +32,24 @@ Open the local URL printed by Vite, usually [localhost:5173](http://localhost:51
 | Backtest | Compare historical frequency, V2 and V3 against observed M5.5+ events in each year from 2014 through 2025. |
 
 The bundled catalog contains **63,080 M5+ events** from January 1990 through December 25, 2026 UTC. The provisional layer uses incomplete 2026 inputs. Live requires internet access and does not modify the saved catalog or retrain the model.
+
+## Screenshots
+
+| Full-width globe | Live USGS reports |
+| --- | --- |
+| [![Globe with both panels collapsed](docs/globe.jpg)](docs/globe.jpg) | [![Live reports with the 24-hour filter selected](docs/live.jpg)](docs/live.jpg) |
+| **Annual probability map** | **Historical replay** |
+| [![Provisional forecast for 2027](docs/forecast.jpg)](docs/forecast.jpg) | [![V3 forecast and observed earthquakes in 2025](docs/backtest.jpg)](docs/backtest.jpg) |
+
+<details>
+<summary>Mobile globe and searchable event drawer</summary>
+
+<img src="docs/mobile.jpg" width="300" alt="Mobile globe with filter and event controls">
+<img src="docs/drawer.jpg" width="300" alt="Mobile event search with magnitudes and depths">
+
+</details>
+
+Search by place in Explore or Live and by coordinates or cell ID in Forecast or Backtest. Search filters the list. Select a result to center the globe. Use the year selector for a specific year, the play button to advance through years, and the orbit button for automatic rotation.
 
 ## Architecture
 
@@ -77,7 +97,31 @@ flowchart TD
 
 The first ten years provide historical context. The first evaluation fits on 2000–2013 and scores 2014–2015. The last fits through 2023 and scores 2024–2025. The bundled production estimator uses labels through 2025.
 
+## Project checklist
+
+The [V1 notebook](Earthquakes.ipynb) reproduces the original experiment. [V2](Earthquakes_V2.ipynb) and [V3](Earthquakes_V3.ipynb) extend it.
+
+- [x] **Collect observations.** The 1990–2025 research catalog contains 17,693 M5.5+ events. The dashboard also includes smaller events and a partial 2026 snapshot.
+- [x] **Build the grid.** Count events by year across 180 longitude columns and 90 latitude rows using pandas and NumPy.
+- [x] **Build historical features.** Use the prior annual average, previous year and preceding five years, with neighbourhood averages at 250 and 700 km.
+- [x] **Define the target.** Mark a cell positive if at least one M5.5+ earthquake occurs there during the target year.
+- [x] **Train the original model.** Fit scikit-learn's HistGradientBoostingClassifier for 90 iterations on 2000–2014.
+- [x] **Evaluate chronologically.** Validate on 2015–2017 and measure ROC-AUC and top-5% coverage on 2018–2025.
+- [x] **Compare against history.** Estimate each cell's probability from the fraction of earlier years with a qualifying earthquake.
+- [x] **Visualize the results.** Render probability cells, yearly observations, playback and rotation with Three.js and Canvas.
+
 ## Model results
+
+### Original evaluation, 2018–2025
+
+| Method | ROC-AUC | Affected cell-years captured | Top-5% coverage |
+| --- | ---: | ---: | ---: |
+| Historical frequency | 0.9467 | 1,711 of 2,114 | 80.94% |
+| V1 boosting | 0.9708 | 1,670 of 2,114 | 79.00% |
+
+V1 ranked cells better overall by ROC-AUC, but the historical baseline captured 41 more affected cell-years at the fixed cutoff of 810 cells per year.
+
+### Walk-forward evaluation, 2014–2025
 
 Each model selects the same number of cells each year. The 2014–2025 evaluation contained 3,125 affected cell-years. Multiple qualifying earthquakes in one cell during one year count as one hit.
 
