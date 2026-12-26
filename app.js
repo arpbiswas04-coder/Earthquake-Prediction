@@ -15,7 +15,7 @@ const palette=['#f9d56a','#ff924d','#ff585d','#ea7dfb']
 const color=m=>palette[Number(m>=6)+Number(m>=7)+Number(m>=8)]
 const cache=new Map()
 function get(key){
- if(!cache.has(key))cache.set(key,fetch('/data/'+key).then(r=>{if(!r.ok)throw Error(key);return r.json()}))
+ if(!cache.has(key))cache.set(key,fetch('./data/'+key).then(r=>{if(!r.ok)throw Error(key);return r.json()}))
  return cache.get(key)
 }
 function fail(e){console.error(e);$('#error').hidden=false;$('#error').textContent='Could not display Quakes. Check WebGL and the local data files, then reload.'}

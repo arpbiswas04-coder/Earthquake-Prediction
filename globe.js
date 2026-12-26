@@ -7,7 +7,7 @@ export function globe(el,pick,hover) {
  const group=new T.Group()
  scene.add(group)
  const loader=new T.TextureLoader()
- const load=path=>loader.load('/maps/'+path,()=>dirty=true)
+ const load=path=>loader.load('./maps/'+path,()=>dirty=true)
  const earth=new T.Mesh(new T.SphereGeometry(1,160,100),new T.ShaderMaterial({
    uniforms:{land:{value:load('earth.jpg')},cloud:{value:load('clouds.png')}},
    vertexShader:`varying vec2 v; varying vec3 n;
