@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg"><title>Seismic Atlas · Global earthquake explorer</title></head>
+<body>
+<div id="space"></div>
+<header><strong><svg width="39" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h6l4-9 5 23L23 5l5 23 4-8h6"/></svg>Seismic<span>Atlas</span></strong>
+<nav><button data-mode="Explore"><i data-lucide="earth"></i>Explore</button><button data-mode="Live"><i data-lucide="activity"></i>Live</button><button data-mode="Forecast"><i data-lucide="radar"></i>Forecast</button><button data-mode="Backtest"><i data-lucide="chart-no-axes-combined"></i>Backtest</button></nav>
+<div class="end"><span id="source"></span><button id="about" title="About the data" aria-label="About the data"><i data-lucide="info"></i></button></div></header>
+<main>
+<div id="view" aria-label="Interactive Earth. Drag to rotate and scroll to zoom." tabindex="0"><div id="aura"></div></div>
+<section id="left"><div id="summary"></div><div id="controls" class="panel"></div><div id="legend"></div></section>
+<div id="tools" class="panel"></div><aside class="panel"><div id="heading"></div><div id="list"></div></aside>
+<div id="tip" hidden></div>
+<div id="detail" class="panel" hidden></div>
+</main>
+<footer class="panel"><button id="play" title="Play timeline"></button><div id="stamp"></div><div id="axis"></div><button id="speed">1×</button></footer>
+<dialog><button id="close" aria-label="Close">×</button><div id="note"></div></dialog>
+<div id="error" hidden></div>
+<script type="module" src="/app.js"></script></body></html>
+

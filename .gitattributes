@@ -1,0 +1,10 @@
+* text=auto
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.ipynb text eol=lf
+data/** -text
+public/data/** -text
+*.joblib binary
+*.gz binary
+*.jpg binary
+*.png binary
