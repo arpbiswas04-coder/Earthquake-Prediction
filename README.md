@@ -2,7 +2,7 @@
 
 Explore historical earthquakes on a 3D globe, follow the latest USGS reports, and compare annual earthquake forecasts with what actually happened.
 
-![Quakes showing the western Pacific, magnitude filters, an earthquake feed and the historical timeline](docs/atlas.jpg)
+![Quakes Explore view with plate boundaries, earthquake markers, sliding panels and the annual timeline](docs/quakes-overview.jpg)
 
 [Quick start](#quick-start) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Project checklist](#project-checklist) · [Model results](#model-results) · [Python setup](#python-setup) · [Data formats](DATA.md)
 
