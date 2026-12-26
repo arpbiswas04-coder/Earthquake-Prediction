@@ -11,7 +11,7 @@ The default reproduces the December 26, 2026 UTC snapshot, excluding that date. 
 
 ## Browser contract (schema 1)
 
-Serve public/ as the static root. Read /data/manifest.json first and load only listed assets from /data/. It records dates, sources, checksums and byte sizes. Cache by asset hash and revalidate the manifest. Deploy the verified directory as a unit. Serve plain JSON or configure gzip negotiation with Content-Encoding gzip and Vary Accept-Encoding. Browser fetch transparently decodes negotiated gzip.
+Vite copies public/ into the build. Read ./data/manifest.json relative to the dashboard URL and load listed assets from ./data/. It records dates, sources, checksums and byte sizes. Cache by asset hash and revalidate the manifest. Deploy the verified directory as a unit. Serve plain JSON or configure gzip negotiation with Content-Encoding gzip and Vary Accept-Encoding. Browser fetch transparently decodes negotiated gzip.
 
 1. Load grid.json and the selected forecast/{year}.json. Cell IDs are array indices 0–16199, ordered west to east then south to north. Centers are lon and lat in degrees with bounds ±1°. The five *_km arrays hold approximate distances to the nearest mapped boundary vertices.
 2. probability[i] is a fraction for one or more M5.5+ events in that cell during the indicated calendar year. top5 lists 810 cell IDs in descending score order. Use these IDs to preserve ties. A reconstructed layer uses a full preceding year but was generated retrospectively. A provisional layer uses an incomplete final input year and the previous fitted model. Show inputsBefore (exclusive UTC) and status prominently. Neither is a live warning or a validated rolling 12-month forecast.

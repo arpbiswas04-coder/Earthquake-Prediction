@@ -1,5 +1,7 @@
 # Quakes
 
+**[Open the live demo](https://arpbiswas04-coder.github.io/Earthquake-Prediction/)**
+
 Explore historical earthquakes on a 3D globe, follow the latest USGS reports, and compare annual earthquake forecasts with what actually happened.
 
 ![Quakes Explore view with plate boundaries, earthquake markers, sliding panels and the annual timeline](docs/quakes-overview.jpg)
@@ -172,7 +174,13 @@ npm run build
 npm run preview
 ```
 
-Deploy the contents of `dist/` at the site root. The app uses absolute paths such as `/data/` and `/maps/`. A deployment under a repository subpath requires path configuration changes.
+### Publishing to GitHub Pages
+
+The [public dashboard](https://arpbiswas04-coder.github.io/Earthquake-Prediction/) uses relative asset paths. GitHub Pages serves the root of the `gh-pages` branch. The source stays on `main`. A push to `main` alone does not update the demo.
+
+To publish from Windows, review your working tree, run `npm ci`, then run `.\publish-pages.ps1` with write access to the `origin` remote. The script builds the current local files and pushes only the static site to `gh-pages`. For a fork, choose **Settings → Pages → Deploy from a branch → gh-pages → / (root)** after the first publish.
+
+### Testing in Chrome
 
 With the preview server running, open a second PowerShell window. The smoke test uses locally installed Google Chrome and writes screenshots under the ignored `venv/` directory.
 
